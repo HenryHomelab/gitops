@@ -1,0 +1,81 @@
+# Argo CD Helm values for homelab k3s (chart: argo/argo-cd 10.20.9, app: v3.6.6)
+# Single source of truth used by both bootstrap/bootstrap.sh and apps/argocd.yaml.
+
+crds:
+  install: true
+  keep: true
+
+global:
+  # Pin all Argo CD workloads (including init/hook Jobs) to acer-homelab
+  # so the Raspberry Pi node stays dedicated to calculator + demo load generators.
+  nodeSelector:
+    kubernetes.io/os: linux
+    kubernetes.io/hostname: acer-homelab
+
+configs:
+  params:
+    # Run HTTP/gRPC without TLS inside the cluster for clean kubectl port-forward access.
+    server.insecure: true
+
+# Disable optional components not needed for single-cluster homelab demo
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
+
+redis-ha:
+  enabled: false
+
+# Single-replica sizing with explicit requests and limits
+controller:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+server:
+  replicas: 1
+  ingress:
+    enabled: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 512Mi
+
+repoServer:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+redis:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+applicationSet:
+  enabled: true
+  replicas: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi

@@ -1,0 +1,5 @@
+.DS_Store
+*.secret.yaml
+*.secret.yml
+.env
+.env.*
