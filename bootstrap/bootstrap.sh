@@ -10,8 +10,13 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ARGOCD_NAMESPACE="argocd"
 ARGOCD_RELEASE="argocd"
 ARGOCD_CHART_REPO="https://argoproj.github.io/argo-helm"
-ARGOCD_CHART_VERSION="10.20.9"
+ARGOCD_CHART_VERSION="$(awk '/chart:[[:space:]]*argo-cd/{f=1; next} f && /targetRevision:/{gsub(/["'\''[:space:]]/, "", $2); print $2; exit}' "${REPO_ROOT}/apps/argocd.yaml")"
 TARGET_NODE="acer-homelab"
+
+if [[ -z "${ARGOCD_CHART_VERSION}" ]]; then
+  echo "Error: could not read argo-cd targetRevision from apps/argocd.yaml" >&2
+  exit 1
+fi
 
 export KUBECONFIG="${KUBECONFIG:-${HOME}/.kube/homelab.yaml}"
 
