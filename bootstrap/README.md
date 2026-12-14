@@ -1,6 +1,13 @@
 # Argo CD Bootstrap
 
-One-time bootstrap for Argo CD on the homelab k3s cluster (`~/.kube/homelab.yaml`). Once bootstrapped, Argo CD manages itself ([apps/argocd.yaml](../apps/argocd.yaml)) and reconciles every component under `apps/` via the root app-of-apps ([root-app.yaml](root-app.yaml)).
+One-time bootstrap for Argo CD on the homelab k3s cluster (`~/.kube/homelab.yaml`). Once bootstrapped, [root-app.yaml](root-app.yaml) reconciles `apps/`, which contains:
+
+- [apps/project-platform.yaml](../apps/project-platform.yaml) — dedicated `platform` `AppProject` scoped to planned namespaces.
+- [apps/argocd.yaml](../apps/argocd.yaml) — self-managed Argo CD (`prune: false`).
+- [apps/platform-helm-appset.yaml](../apps/platform-helm-appset.yaml) — Git File `ApplicationSet` auto-discovering Helm services via `platform/*/app.yaml` + `values.yaml`.
+- [apps/platform-manifests-appset.yaml](../apps/platform-manifests-appset.yaml) — Git File `ApplicationSet` auto-discovering plain/Kustomize services via `platform/*/manifests-app.yaml` + `manifests/`.
+
+See [platform/README.md](../platform/README.md) for how to add new services without writing full `Application` manifests.
 
 ## Design Summary
 
