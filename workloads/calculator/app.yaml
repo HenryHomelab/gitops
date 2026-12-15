@@ -3,6 +3,7 @@ namespace: calculator
 repoURL: https://github.com/HenryHomelab/calculator.git
 repoPath: deploy/k8s
 # Adopted 2026-12-15: `argocd app diff calculator` only added Argo CD tracking-id annotations.
-# prune stays off until PVCs and the backup PV carry Prune=false,Delete=false in the calculator repo.
+# prune on since 2026-12-15: the backup PV and PVC carry Prune=false,Delete=false in the calculator
+# repo, and the MongoDB data PVC comes from the StatefulSet, so Argo CD doesn't track it.
 autoSync: true
-prune: false
+prune: true
