@@ -50,7 +50,12 @@ helm repo add argo "${ARGOCD_CHART_REPO}" --force-update >/dev/null
 helm repo update argo >/dev/null
 
 echo "==> Installing/upgrading Argo CD (chart ${ARGOCD_CHART_VERSION}) in namespace '${ARGOCD_NAMESPACE}'..."
+# Helm 4 uses server-side apply. On a re-run, the self-managed argocd Application (root/argocd.yaml,
+# ServerSideApply=true) already owns these fields as field manager "argocd-controller". Both apply the
+# same chart and values, so take the fields back instead of failing; Argo CD re-asserts them on next sync.
 helm upgrade --install "${ARGOCD_RELEASE}" argo/argo-cd \
+  --server-side=true \
+  --force-conflicts \
   --namespace "${ARGOCD_NAMESPACE}" \
   --create-namespace \
   --version "${ARGOCD_CHART_VERSION}" \
