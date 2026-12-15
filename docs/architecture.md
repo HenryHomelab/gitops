@@ -58,13 +58,13 @@ Anti-goals (the project fails if any of these happen, even when the pipeline tec
 - Data silently goes missing between ClickHouse and Iceberg because a ClickHouse TTL
   expires rows before Spark copies them.
 - The demo can't be rebuilt from git on a fresh cluster.
-- Heavy workloads starve the Pi or the existing `calculator` namespace.
+- Heavy workloads starve the Pi or existing private workloads.
 
 ## 3. Constraints (observed 2026-12-10)
 
 - k3s v1.37.3, two nodes over Tailscale:
   - `acer-homelab`: amd64, 12 CPU, ~31 GiB RAM, ~250 GB disk, control-plane/etcd, nearly idle.
-  - `pi`: arm64, 4 CPU, ~7.6 GiB RAM, ~250 GB disk. Already runs `calculator` (bot + MongoDB).
+  - `pi`: arm64, 4 CPU, ~7.6 GiB RAM, ~250 GB disk. Already runs existing private workloads.
 - Storage: only the `local-path` provisioner (node-local, RWO, no expansion).
 - No ingress controller (Traefik disabled). Gateway API CRDs are installed.
 - No GitOps controller yet. This repo is empty and not yet a git repository.
@@ -132,10 +132,11 @@ agent collector.
 ### 5.2 Repo layout (Argo CD app-of-apps)
 
 ```
-homelab-gitops/
-  bootstrap/            argocd install values + root Application
-  apps/                 one Argo CD Application per component (points at charts + values)
-  platform/<component>/ values.yaml, extra manifests (Kustomize where needed)
+gitops/
+  bootstrap/            one-time install: bootstrap.sh + Argo CD Helm values
+  root/                 top of the app-of-apps tree: root-app (manages itself), AppProjects, self-managed Argo CD, platform + workloads ApplicationSets
+  platform/<component>/ app.yaml (chart and/or manifests), values.yaml, manifests/ (Kustomize where needed)
+  workloads/<name>/     app.yaml naming a private workload; its manifests live in its own private repo (ADR-0001)
   jobs/spark/           PySpark sources + SparkApplication / ScheduledSparkApplication YAML
   sql/clickhouse/       DDL: storage policy, TTL overrides, DataLakeCatalog database
   docs/                 this spec, runbook, demo script
@@ -255,12 +256,12 @@ is left for later.
 
 ## 8. Builder-owned decisions (mine to settle, not the user's)
 
-- Exact chart versions. Pin the latest stable at build time and record them in `apps/`.
+- Exact chart versions. Pin the latest stable at build time and record them in `platform/<component>/app.yaml`.
 - ClickHouse Spark connector vs JDBC for reads.
 - Which webhook the alerts go to.
 - Resource requests and limits. Starting budget on acer: ClickHouse 4 GiB, SeaweedFS 1 GiB,
   Spark driver 1 GiB plus 2 executors at 2 GiB, UC + Postgres 1.5 GiB, collectors 1 GiB total. On the Pi: datadog-agent ~0.5 GiB,
-  SDK apps + telemetrygen ~0.5 GiB, which leaves room for `calculator`.
+  SDK apps + telemetrygen ~0.5 GiB, which leaves room for existing private workloads.
 
 ## 9. Open items / verify before building
 

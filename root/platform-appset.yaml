@@ -1,0 +1,65 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  # One folder under platform/ = one Application. Each platform/<component>/app.yaml declares
+  # a Helm chart (chart + repoURL + targetRevision, values in values.yaml), extra manifests
+  # (manifests: true -> platform/<component>/manifests/), or both. See platform/README.md.
+  goTemplate: true
+  goTemplateOptions:
+    - missingkey=error
+  syncPolicy:
+    # Create/update child Applications automatically; prevent accidental deletion on path renames.
+    applicationsSync: create-update
+    preserveResourcesOnDeletion: true
+  generators:
+    - git:
+        repoURL: https://github.com/HenryHomelab/gitops.git
+        revision: main
+        files:
+          - path: platform/*/app.yaml
+  template:
+    metadata:
+      name: "{{ .name }}"
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: platform
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{ .namespace }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+  # Sources depend on which keys app.yaml sets, so they are added here rather than in template.
+  templatePatch: |
+    {{- $helm := hasKey . "chart" }}
+    {{- $manifests := dig "manifests" false . }}
+    {{- if not (or $helm $manifests) }}
+    {{- fail (printf "platform/%s/app.yaml must set chart/repoURL/targetRevision, manifests: true, or both" .path.basename) }}
+    {{- end }}
+    spec:
+      sources:
+      {{- if $helm }}
+        - repoURL: {{ .repoURL | quote }}
+          chart: {{ .chart | quote }}
+          targetRevision: {{ .targetRevision | quote }}
+          helm:
+            releaseName: {{ .name | quote }}
+            valueFiles:
+              - $values/{{ .path.path }}/values.yaml
+        - repoURL: https://github.com/HenryHomelab/gitops.git
+          targetRevision: main
+          ref: values
+      {{- end }}
+      {{- if $manifests }}
+        - repoURL: https://github.com/HenryHomelab/gitops.git
+          targetRevision: main
+          path: {{ .path.path }}/manifests
+      {{- end }}

@@ -1,0 +1,9 @@
+name: calculator
+namespace: calculator
+repoURL: https://github.com/HenryHomelab/calculator.git
+repoPath: deploy/k8s
+# Adopting a live StatefulSet (MongoDB + PVCs). On 2026-12-15 the diff against live was not clean:
+# Git has bot replicas 1 and the mongo-backup CronJob unsuspended, while live has bot at 0 and the
+# CronJob suspended. Sync by hand after `argocd app diff calculator`, then set autoSync: true.
+autoSync: false
+prune: false

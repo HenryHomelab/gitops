@@ -15,7 +15,7 @@ spec:
         releaseName: argocd
         valueFiles:
           - $values/bootstrap/values.yaml
-    - repoURL: https://github.com/henrypham67/homelab-gitops.git
+    - repoURL: https://github.com/HenryHomelab/gitops.git
       targetRevision: main
       ref: values
   destination:

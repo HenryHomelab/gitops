@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: workloads
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: Private homelab workloads. Only their names live here; manifests live in each workload's private repo.
+  sourceRepos:
+    # Any repo in the org, so adding a workload needs no edit here. Read access comes from the
+    # GitHub App repo-creds Secret created by bootstrap/bootstrap.sh.
+    - https://github.com/HenryHomelab/*
+  destinations:
+    # One line per workload namespace (see workloads/README.md). Listing them explicitly keeps
+    # workloads out of kube-system, argocd and the platform namespaces.
+    - namespace: calculator
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    # Workload repos own their Namespace and any statically provisioned PersistentVolume.
+    - group: ""
+      kind: Namespace
+    - group: ""
+      kind: PersistentVolume
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange

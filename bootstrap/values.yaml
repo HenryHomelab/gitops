@@ -1,5 +1,5 @@
 # Argo CD Helm values for homelab k3s (chart: argo/argo-cd 10.20.9, app: v3.6.6)
-# Single source of truth used by both bootstrap/bootstrap.sh and apps/argocd.yaml.
+# Single source of truth used by both bootstrap/bootstrap.sh and root/argocd.yaml.
 
 crds:
   install: true
@@ -7,12 +7,16 @@ crds:
 
 global:
   # Pin all Argo CD workloads (including init/hook Jobs) to acer-homelab
-  # so the Raspberry Pi node stays dedicated to calculator + demo load generators.
+  # so the Raspberry Pi node stays dedicated to private workloads + demo load generators.
   nodeSelector:
     kubernetes.io/os: linux
     kubernetes.io/hostname: acer-homelab
 
 configs:
+  cm:
+    # Enable Kustomize exec plugins for KSOPS (SOPS + age secret decryption).
+    # Trust boundary is enforced by strict sourceRepos allowlists on AppProjects.
+    kustomize.buildOptions: "--enable-alpha-plugins --enable-exec"
   params:
     # Run HTTP/gRPC without TLS inside the cluster for clean kubectl port-forward access.
     server.insecure: true
@@ -52,6 +56,39 @@ server:
 
 repoServer:
   replicas: 1
+  env:
+    - name: SOPS_AGE_KEY_FILE
+      value: /sops/keys/keys.txt
+  volumes:
+    - name: custom-tools
+      emptyDir: {}
+    - name: sops-age
+      secret:
+        secretName: sops-age
+        # Optional so a public-only cluster boots cleanly before the age key is created.
+        optional: true
+  initContainers:
+    - name: install-ksops
+      image: viaductoss/ksops:v4.5.1
+      # The image is distroless (no /bin/sh, no cp), so use ksops' own installer.
+      # Without --with-kustomize, Argo CD keeps its bundled kustomize.
+      command: ["/usr/local/bin/ksops", "install", "/custom-tools"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      volumeMounts:
+        - mountPath: /custom-tools
+          name: custom-tools
+  volumeMounts:
+    - mountPath: /usr/local/bin/ksops
+      subPath: ksops
+      name: custom-tools
+    - mountPath: /sops/keys
+      name: sops-age
+      readOnly: true
   resources:
     requests:
       cpu: 50m

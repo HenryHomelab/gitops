@@ -1,0 +1,51 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: workloads
+  namespace: argocd
+spec:
+  # One folder under workloads/ = one Application. Each workloads/<name>/app.yaml names the
+  # workload and points at its private repo; the manifests themselves live there. See workloads/README.md.
+  goTemplate: true
+  goTemplateOptions:
+    - missingkey=error
+  syncPolicy:
+    applicationsSync: create-update
+    preserveResourcesOnDeletion: true
+  generators:
+    - git:
+        repoURL: https://github.com/HenryHomelab/gitops.git
+        revision: main
+        files:
+          - path: workloads/*/app.yaml
+  template:
+    metadata:
+      name: "{{ .name }}"
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: workloads
+      source:
+        repoURL: "{{ .repoURL }}"
+        # repoPath, not path: the git files generator already sets .path (.path.path, .path.basename).
+        path: "{{ .repoPath }}"
+        targetRevision: main
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{ .namespace }}"
+  # Defaults (adoption guardrail): autoSync true, prune false, targetRevision main.
+  # autoSync: false leaves the Application manual, so the first sync of a live workload happens
+  # only after a reviewed `argocd app diff`.
+  templatePatch: |
+    spec:
+      source:
+        targetRevision: {{ dig "targetRevision" "main" . | quote }}
+      syncPolicy:
+        {{- if dig "autoSync" true . }}
+        automated:
+          prune: {{ dig "prune" false . }}
+          selfHeal: true
+        {{- end }}
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true

@@ -8,11 +8,11 @@ metadata:
 spec:
   description: Homelab observability and lakehouse platform workloads
   sourceRepos:
-    - https://github.com/henrypham67/homelab-gitops.git
+    - https://github.com/HenryHomelab/gitops.git
     - https://argoproj.github.io/argo-helm
-    # Add upstream Helm chart repositories here as components are onboarded in apps/
+    # Add upstream Helm chart repositories here as components are onboarded in platform/
   destinations:
-    # Explicitly allow only planned platform namespaces; keeps calculator and kube-system untouched.
+    # Explicitly allow only planned platform namespaces; workload namespaces belong to the workloads project, and kube-system stays untouched.
     - namespace: argocd
       server: https://kubernetes.default.svc
     - namespace: observability
