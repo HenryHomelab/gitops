@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  # Argo CD creates `default` allowing any repo, namespace and cluster resource. Every Application
+  # here uses `platform` or `workloads`, so lock `default` down: an Application that names it
+  # (by mistake, or from a compromised repo) can't deploy anything.
+  name: default
+  namespace: argocd
+spec:
+  description: Locked down. Use the platform or workloads project.
+  sourceRepos: []
+  sourceNamespaces: []
+  destinations: []
+  clusterResourceWhitelist: []
+  namespaceResourceBlacklist:
+    - group: "*"
+      kind: "*"

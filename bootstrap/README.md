@@ -3,6 +3,7 @@
 One-time bootstrap for Argo CD on the homelab k3s cluster (`~/.kube/homelab.yaml`). Once bootstrapped, `root-app` reconciles `root/`, the top of the app-of-apps tree (Argo CD's own configuration, not workloads), which contains:
 
 - [root/root-app.yaml](../root/root-app.yaml) — the root `Application` itself. It watches `root/`, so it manages itself after the first `kubectl apply`.
+- [root/project-default.yaml](../root/project-default.yaml) — locks down Argo CD's built-in `default` `AppProject` (no repos, no destinations, no resource kinds), so only `platform` and `workloads` can deploy.
 - [root/project-platform.yaml](../root/project-platform.yaml) — dedicated `platform` `AppProject` scoped to planned namespaces.
 - [root/argocd.yaml](../root/argocd.yaml) — self-managed Argo CD (`prune: false`).
 - [root/platform-appset.yaml](../root/platform-appset.yaml) — Git File `ApplicationSet` that turns each `platform/<component>/app.yaml` into one `Application` (Helm chart, extra manifests, or both).
