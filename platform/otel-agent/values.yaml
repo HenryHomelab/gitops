@@ -1,0 +1,86 @@
+# Node agent: pod logs, host metrics and kubelet metrics from every node, sent to otel-gateway
+# (docs/architecture.md §5).
+mode: daemonset
+fullnameOverride: otel-agent
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+
+presets:
+  logsCollection:
+    enabled: true
+    # Resume where it stopped after a restart. Checkpoints live in /var/lib/otelcol on the node,
+    # and the chart runs the container as root to write them.
+    storeCheckpoints: true
+  hostMetrics:
+    enabled: true
+  kubeletMetrics:
+    enabled: true
+  kubernetesAttributes:
+    enabled: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+# Senders go straight to otel-gateway, so the agent opens no ports on the nodes.
+ports:
+  otlp:
+    enabled: false
+  otlp-http:
+    enabled: false
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+config:
+  receivers:
+    # null removes a chart default.
+    otlp: null
+    jaeger: null
+    zipkin: null
+    file_log:
+      # Replaces the chart's exclude list, so the agent's own logs must stay listed here.
+      exclude:
+        - /var/log/pods/observability_otel-agent*_*/opentelemetry-collector/*.log
+        # Private workload: keep its logs out of the platform.
+        - /var/log/pods/calculator_*/*/*.log
+    host_metrics:
+      collection_interval: 30s
+  processors:
+    resource:
+      attributes:
+        - key: telemetry.source
+          value: otel-collector
+          action: insert
+        # host_metrics doesn't say which node it came from.
+        - key: k8s.node.name
+          value: ${env:K8S_NODE_NAME}
+          action: insert
+  exporters:
+    debug: null
+    otlp_grpc:
+      endpoint: otel-gateway.observability.svc.cluster.local:4317
+      tls:
+        # Plaintext, inside the cluster only.
+        insecure: true
+  service:
+    pipelines:
+      # Presets add file_log to logs, and host_metrics and kubelet_stats to metrics.
+      traces: null
+      metrics:
+        receivers: [prometheus]
+        processors: [memory_limiter, k8s_attributes, resource, batch]
+        exporters: [otlp_grpc]
+      logs:
+        receivers: []
+        processors: [memory_limiter, k8s_attributes, resource, batch]
+        exporters: [otlp_grpc]

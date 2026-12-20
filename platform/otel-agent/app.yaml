@@ -1,0 +1,5 @@
+name: otel-agent
+namespace: observability
+repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts
+chart: opentelemetry-collector
+targetRevision: 0.185.0
