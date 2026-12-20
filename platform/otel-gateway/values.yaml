@@ -1,0 +1,86 @@
+# Single OTLP entry point for every telemetry sender (docs/architecture.md §6.1).
+mode: deployment
+fullnameOverride: otel-gateway
+replicaCount: 1
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+
+nodeSelector:
+  kubernetes.io/hostname: acer-homelab
+
+presets:
+  # Adds the k8s_attributes processor and the RBAC it needs.
+  kubernetesAttributes:
+    enabled: true
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+# Senders reach the gateway through its ClusterIP Service, on OTLP gRPC 4317 and HTTP 4318 only.
+service:
+  type: ClusterIP
+
+ports:
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+config:
+  receivers:
+    # null removes a chart default. The gateway still serves its own metrics on :8888; they stay out
+    # of the pipeline because they would be labelled telemetry.source=unknown.
+    jaeger: null
+    zipkin: null
+    prometheus: null
+  processors:
+    resource:
+      attributes:
+        - key: deployment.environment
+          value: homelab
+          action: upsert
+        # insert only applies when the sender didn't set it, so unlabelled senders stay visible.
+        - key: telemetry.source
+          value: unknown
+          action: insert
+  exporters:
+    # Prints record counts to the pod log. Replace with clickhouse once ClickStack is running.
+    debug:
+      verbosity: basic
+  service:
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, k8s_attributes, resource, batch]
+        exporters: [debug]
+      metrics:
+        receivers: [otlp]
+        processors: [memory_limiter, k8s_attributes, resource, batch]
+        exporters: [debug]
+      logs:
+        receivers: [otlp]
+        processors: [memory_limiter, k8s_attributes, resource, batch]
+        exporters: [debug]

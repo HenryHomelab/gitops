@@ -10,6 +10,7 @@ spec:
   sourceRepos:
     - https://github.com/HenryHomelab/gitops.git
     - https://argoproj.github.io/argo-helm
+    - https://open-telemetry.github.io/opentelemetry-helm-charts
     # Add upstream Helm chart repositories here as components are onboarded in platform/
   destinations:
     # Explicitly allow only planned platform namespaces; workload namespaces belong to the workloads project, and kube-system stays untouched.
