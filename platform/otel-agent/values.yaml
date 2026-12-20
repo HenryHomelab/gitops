@@ -51,6 +51,9 @@ config:
       # Replaces the chart's exclude list, so the agent's own logs must stay listed here.
       exclude:
         - /var/log/pods/observability_otel-agent*_*/opentelemetry-collector/*.log
+        # The gateway's debug exporter logs a line per batch, so reading its log feeds back into
+        # itself. Remove this line once the gateway exports to clickhouse instead of debug.
+        - /var/log/pods/observability_otel-gateway*_*/opentelemetry-collector/*.log
         # Private workload: keep its logs out of the platform.
         - /var/log/pods/calculator_*/*/*.log
     host_metrics:
