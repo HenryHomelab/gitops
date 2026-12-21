@@ -49,6 +49,10 @@ ports:
   zipkin:
     enabled: false
 
+extraEnvs:
+  - name: CLICKHOUSE_PASSWORD
+    valueFrom: {secretKeyRef: {name: clickhouse-ingest, key: CLICKHOUSE_PASSWORD}}
+
 config:
   receivers:
     # null removes a chart default. The gateway still serves its own metrics on :8888; they stay out
@@ -67,20 +71,26 @@ config:
           value: unknown
           action: insert
   exporters:
-    # Prints record counts to the pod log. Replace with clickhouse once ClickStack is running.
-    debug:
-      verbosity: basic
+    debug: null
+    clickhouse:
+      endpoint: tcp://clickstack-clickhouse-clickhouse-headless.clickstack.svc.cluster.local:9000?dial_timeout=10s
+      username: otelcollector
+      password: ${env:CLICKHOUSE_PASSWORD}
+      ttl: 168h
+      metrics_tables:
+        exponential_histogram:
+          name: otel_metrics_exponential_histogram  # the name HyperDX expects
   service:
     pipelines:
       traces:
         receivers: [otlp]
         processors: [memory_limiter, k8s_attributes, resource, batch]
-        exporters: [debug]
+        exporters: [clickhouse]
       metrics:
         receivers: [otlp]
         processors: [memory_limiter, k8s_attributes, resource, batch]
-        exporters: [debug]
+        exporters: [clickhouse]
       logs:
         receivers: [otlp]
         processors: [memory_limiter, k8s_attributes, resource, batch]
-        exporters: [debug]
+        exporters: [clickhouse]
