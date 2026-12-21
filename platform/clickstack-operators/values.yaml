@@ -1,0 +1,6 @@
+clickhouse-operator:
+  manager:
+    nodeSelector: {kubernetes.io/hostname: acer-homelab}
+mongodb-operator:
+  operator:
+    nodeSelector: {kubernetes.io/hostname: acer-homelab}

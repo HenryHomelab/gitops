@@ -1,0 +1,5 @@
+name: clickstack-operators
+namespace: clickstack   # the MongoDB operator only watches its own namespace
+repoURL: https://clickhouse.github.io/ClickStack-helm-charts
+chart: clickstack-operators
+targetRevision: 1.1.1
