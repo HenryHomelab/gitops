@@ -3,3 +3,4 @@ namespace: clickstack
 repoURL: https://clickhouse.github.io/ClickStack-helm-charts
 chart: clickstack
 targetRevision: 3.9.1
+manifests: true

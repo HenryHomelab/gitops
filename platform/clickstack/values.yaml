@@ -79,6 +79,11 @@ clickhouse:
             valueFrom: {secretKeyRef: {name: clickstack-credentials, key: CLICKHOUSE_APP_PASSWORD}}
           - name: COLLECTOR_PASSWORD
             valueFrom: {secretKeyRef: {name: clickstack-credentials, key: CLICKHOUSE_PASSWORD}}
+          # Derived by External Secrets from storage/seaweedfs-s3-config (manifests/clickhouse-s3.yaml).
+          - name: S3_ACCESS_KEY_ID
+            valueFrom: {secretKeyRef: {name: clickhouse-s3, key: S3_ACCESS_KEY_ID}}
+          - name: S3_SECRET_ACCESS_KEY
+            valueFrom: {secretKeyRef: {name: clickhouse-s3, key: S3_SECRET_ACCESS_KEY}}
       dataVolumeClaimSpec:
         resources:
           requests:
@@ -86,6 +91,33 @@ clickhouse:
       settings:
         defaultUserPassword:
           secret: {name: clickstack-credentials, key: CLICKHOUSE_ADMIN_PASSWORD}
+        # Tiered storage (docs/architecture.md §6.2): parts start on the NVMe PVC (disk `default`)
+        # and a table TTL `... TO DISK 's3'` moves them to SeaweedFS (bucket clickhouse-cold, HDD).
+        # Tables opt in with storage_policy = 'hot_to_s3'; see docs/clickhouse-tiering.md.
+        # The S3 objects are unreadable without the metadata kept on the PVC: a tier, not a backup.
+        extraConfig:
+          storage_configuration:
+            disks:
+              s3:
+                type: s3
+                # Path-style: the bucket is in the path. Objects go under data/ inside it.
+                endpoint: http://seaweedfs-all-in-one.storage.svc.cluster.local:8333/clickhouse-cold/data/
+                access_key_id: {"@from_env": S3_ACCESS_KEY_ID, "@hide_in_preprocessed": true}
+                secret_access_key: {"@from_env": S3_SECRET_ACCESS_KEY, "@hide_in_preprocessed": true}
+                # Don't make ClickHouse startup (and so ingest) depend on SeaweedFS being up.
+                skip_access_check: true
+            policies:
+              hot_to_s3:
+                # The operator renders this map as JSON with sorted keys (cold before hot), so
+                # the order comes from volume_priority, not from the order written here.
+                volumes:
+                  # Must be first and must be `default`: the tables already live there, and
+                  # MODIFY SETTING storage_policy refuses a policy that drops one of their disks.
+                  hot: {disk: default, volume_priority: 1}
+                  cold: {disk: s3, volume_priority: 2}
+                # local-path doesn't enforce the PVC size, so this is measured against the whole
+                # NVMe filesystem; in practice only the TTL moves parts.
+                move_factor: 0.1
         extraUsersConfig:
           users:
             app:

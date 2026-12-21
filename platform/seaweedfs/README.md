@@ -41,7 +41,23 @@ kubectl -n storage get secret seaweedfs-s3-config -o jsonpath='{.data.seaweedfs_
 ```
 
 After changing the Secret, restart the pod (`kubectl -n storage rollout restart deploy/seaweedfs-all-in-one`):
-under Argo CD the chart can't checksum a Secret it doesn't own.
+under Argo CD the chart can't checksum a Secret it doesn't own. Consumers that read keys at
+start (ClickHouse) need a restart too once their derived Secret refreshes.
+
+## Consumers
+
+Consumers never get a hand-made copy of their keys. Each one gets a Secret in its own namespace
+that External Secrets ([platform/external-secrets](../external-secrets/values.yaml)) derives from
+this one, holding only its own identity. Each consumer's ServiceAccount needs read access to
+`seaweedfs-s3-config`, granted in [manifests/s3-config-readers.yaml](manifests/s3-config-readers.yaml).
+
+| Identity | Derived Secret | Defined in |
+|---|---|---|
+| `clickhouse` | `clickstack/clickhouse-s3` | [platform/clickstack/manifests](../clickstack/manifests/clickhouse-s3.yaml) |
+| `lakehouse` | not yet (Spark, catalog) | |
+
+The reader ServiceAccount can read the whole JSON, `admin` included, and so can anyone allowed
+to create an ExternalSecret against that store. The derived Secret holds only the one identity.
 
 ## Smoke test
 

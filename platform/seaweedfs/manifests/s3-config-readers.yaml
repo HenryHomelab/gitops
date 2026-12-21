@@ -1,0 +1,27 @@
+# Who may read the S3 credentials Secret. Each consumer's External Secrets SecretStore
+# authenticates as its own ServiceAccount and pulls only its own identity out of the JSON
+# (see platform/seaweedfs/README.md, "Consumers").
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: seaweedfs-s3-config-reader
+  namespace: storage
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [seaweedfs-s3-config]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: seaweedfs-s3-config-reader
+  namespace: storage
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: seaweedfs-s3-config-reader
+subjects:
+  - kind: ServiceAccount
+    name: seaweedfs-s3-reader
+    namespace: clickstack

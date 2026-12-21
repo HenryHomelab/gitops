@@ -1,0 +1,50 @@
+# S3 keys for the ClickHouse `s3` disk (storage policy hot_to_s3, see values.yaml).
+# They are not stored here or copied by hand: External Secrets reads storage/seaweedfs-s3-config
+# (the only source) and writes Secret clickhouse-s3 with just the `clickhouse` identity.
+# Rotating the key there reaches this Secret within refreshInterval; ClickHouse reads env
+# only at start, so restart its pod afterwards.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: seaweedfs-s3-reader
+  namespace: clickstack
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: seaweedfs
+  namespace: clickstack
+  annotations:
+    # The CRD comes from platform/external-secrets; don't fail the dry run before it exists.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: storage
+      server:
+        caProvider: {type: ConfigMap, name: kube-root-ca.crt, key: ca.crt}
+      auth:
+        serviceAccount: {name: seaweedfs-s3-reader}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: clickhouse-s3
+  namespace: clickstack
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: SecretStore, name: seaweedfs}
+  data:
+    - secretKey: config
+      remoteRef: {key: seaweedfs-s3-config, property: seaweedfs_s3_config}
+  target:
+    name: clickhouse-s3
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      # JSON is YAML, and ESO has fromYaml but no fromJson.
+      data:
+        S3_ACCESS_KEY_ID: '{{ range (.config | fromYaml).identities }}{{ if eq .name "clickhouse" }}{{ (index .credentials 0).accessKey }}{{ end }}{{ end }}'
+        S3_SECRET_ACCESS_KEY: '{{ range (.config | fromYaml).identities }}{{ if eq .name "clickhouse" }}{{ (index .credentials 0).secretKey }}{{ end }}{{ end }}'
