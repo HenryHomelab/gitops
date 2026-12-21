@@ -1,0 +1,43 @@
+# SeaweedFS as one `weed server` pod (master + volume + filer + S3 gateway in one process),
+# with its data on the HDD through the local-path-hdd StorageClass (platform/local-path-hdd).
+# Serves the S3 cold tier for ClickHouse and the Iceberg lake (docs/architecture.md §6.2, §6.5).
+
+# The split components are on by default; allInOne replaces all three.
+master:
+  enabled: false
+volume:
+  enabled: false
+filer:
+  enabled: false
+
+global:
+  seaweedfs:
+    # Single copy (replication 000): no HA, per the architecture non-goals.
+    enableReplication: false
+
+allInOne:
+  enabled: true
+  nodeSelector: |
+    kubernetes.io/hostname: acer-homelab
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 1Gi}
+  data:
+    type: persistentVolumeClaim
+    storageClass: local-path-hdd
+    # local-path doesn't enforce this; it documents the budget (/hdd has ~300 GB free).
+    size: 200Gi
+    annotations:
+      # Argo CD never deletes this PVC, even on prune or when the Application is removed.
+      argocd.argoproj.io/sync-options: Delete=false
+  s3:
+    enabled: true
+    enableAuth: true
+    # Created out of band (see platform/seaweedfs/README.md), never in git. The chart's own
+    # generated Secret relies on Helm lookup, which is always empty under Argo CD, so its random
+    # keys would change on every render.
+    existingConfigSecret: seaweedfs-s3-config
+    # A post-install/post-upgrade hook (an Argo CD PostSync hook) creates these via weed shell.
+    createBuckets:
+      - name: lakehouse
+      - name: clickhouse-cold
