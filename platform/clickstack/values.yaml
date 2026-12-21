@@ -1,0 +1,90 @@
+# The gateway in platform/otel-gateway writes to ClickHouse, so skip the bundled collector.
+otel-collector:
+  enabled: false
+
+clickstack:
+  opamp:
+    enabled: false
+  promql:
+    enabled: false
+  # This repo is public. The chart needs these keys, but nothing uses the values:
+  # the real ones come from the clickstack-credentials Secret.
+  secrets:
+    HYPERDX_API_KEY: unused
+    CLICKHOUSE_PASSWORD: unused
+    CLICKHOUSE_APP_PASSWORD: unused
+    MONGODB_PASSWORD: unused
+  config:
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-gateway.observability.svc.cluster.local:4318
+    USAGE_STATS_ENABLED: "false"
+  deployment:
+    nodeSelector:
+      kubernetes.io/hostname: acer-homelab
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {memory: 1Gi}
+    defaultConnections: ""
+    # env beats envFrom, and Kubernetes expands $(VAR) from entries above it.
+    env:
+      - name: MONGODB_PASSWORD
+        valueFrom: {secretKeyRef: {name: clickstack-credentials, key: MONGODB_PASSWORD}}
+      - name: CLICKHOUSE_APP_PASSWORD
+        valueFrom: {secretKeyRef: {name: clickstack-credentials, key: CLICKHOUSE_APP_PASSWORD}}
+      - name: MONGO_URI
+        value: mongodb://hyperdx:$(MONGODB_PASSWORD)@clickstack-mongodb-svc:27017/hyperdx?authSource=hyperdx
+      - name: DEFAULT_CONNECTIONS
+        value: '[{"name":"Local ClickHouse","host":"http://clickstack-clickhouse-clickhouse-headless:8123","port":8123,"username":"app","password":"$(CLICKHOUSE_APP_PASSWORD)"}]'
+
+mongodb:
+  spec:
+    statefulSet:
+      spec:
+        template:
+          spec:
+            nodeSelector:
+              kubernetes.io/hostname: acer-homelab
+    # Helm replaces lists whole, so this repeats the chart's user.
+    users:
+      - name: hyperdx
+        db: hyperdx
+        passwordSecretRef:
+          name: clickstack-credentials
+          key: MONGODB_PASSWORD
+        roles:
+          - {name: dbOwner, db: hyperdx}
+          - {name: clusterMonitor, db: admin}
+        scramCredentialsSecretName: clickstack-mongodb-scram
+
+clickhouse:
+  keeper:
+    spec:
+      podTemplate:
+        nodeSelector:
+          kubernetes.io/hostname: acer-homelab
+  cluster:
+    spec:
+      podTemplate:
+        nodeSelector:
+          kubernetes.io/hostname: acer-homelab
+      containerTemplate:
+        resources:
+          requests: {cpu: 500m, memory: 4Gi}
+          limits: {memory: 4Gi}
+        env:
+          - name: APP_PASSWORD
+            valueFrom: {secretKeyRef: {name: clickstack-credentials, key: CLICKHOUSE_APP_PASSWORD}}
+          - name: COLLECTOR_PASSWORD
+            valueFrom: {secretKeyRef: {name: clickstack-credentials, key: CLICKHOUSE_PASSWORD}}
+      dataVolumeClaimSpec:
+        resources:
+          requests:
+            storage: 50Gi
+      settings:
+        defaultUserPassword:
+          secret: {name: clickstack-credentials, key: CLICKHOUSE_ADMIN_PASSWORD}
+        extraUsersConfig:
+          users:
+            app:
+              password: [{"@from_env": APP_PASSWORD}]
+            otelcollector:
+              password: [{"@from_env": COLLECTOR_PASSWORD}]
