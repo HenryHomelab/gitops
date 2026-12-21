@@ -34,6 +34,10 @@ clickstack:
         value: mongodb://hyperdx:$(MONGODB_PASSWORD)@clickstack-mongodb-svc:27017/hyperdx?authSource=hyperdx
       - name: DEFAULT_CONNECTIONS
         value: '[{"name":"Local ClickHouse","host":"http://clickstack-clickhouse-clickhouse-headless:8123","port":8123,"username":"app","password":"$(CLICKHOUSE_APP_PASSWORD)"}]'
+      # HyperDX's own telemetry goes to otel-gateway; label it so it isn't counted as unknown.
+      # This replaces the image's own value, so service.version is repeated: bump it with the chart.
+      - name: OTEL_RESOURCE_ATTRIBUTES
+        value: telemetry.source=hyperdx,service.version=2.48.0
 
 mongodb:
   spec:
