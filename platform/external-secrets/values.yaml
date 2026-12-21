@@ -1,0 +1,15 @@
+# External Secrets Operator. Kubernetes Secrets can't be referenced across namespaces, so a
+# consumer that needs part of another namespace's Secret gets it through a SecretStore using the
+# kubernetes provider. The source stays the only hand-made copy; ESO keeps the derived Secret in sync.
+# First user: platform/clickstack/manifests (ClickHouse S3 keys out of storage/seaweedfs-s3-config).
+resources:
+  requests: {cpu: 10m, memory: 64Mi}
+  limits: {memory: 256Mi}
+webhook:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}
+certController:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}

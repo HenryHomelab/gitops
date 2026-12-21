@@ -14,6 +14,7 @@ spec:
     - https://clickhouse.github.io/ClickStack-helm-charts
     - https://github.com/rancher/local-path-provisioner.git
     - https://seaweedfs.github.io/seaweedfs/helm
+    - https://charts.external-secrets.io
     # Add upstream Helm chart repositories here as components are onboarded in platform/
   destinations:
     # Explicitly allow only planned platform namespaces; workload namespaces belong to the workloads project, and kube-system stays untouched.
@@ -24,6 +25,8 @@ spec:
     - namespace: clickstack
       server: https://kubernetes.default.svc
     - namespace: storage
+      server: https://kubernetes.default.svc
+    - namespace: external-secrets
       server: https://kubernetes.default.svc
     - namespace: catalog
       server: https://kubernetes.default.svc
