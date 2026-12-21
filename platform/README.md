@@ -16,9 +16,34 @@ platform/<component>/
 | `name` | yes | `Application` name and Helm release name |
 | `namespace` | yes | Destination namespace (must be allowed in [root/project-platform.yaml](../root/project-platform.yaml)) |
 | `repoURL`, `chart`, `targetRevision` | for Helm | Upstream chart. Keep these three keys together in this order so the Renovate regex in [docs/backlog.md](../docs/backlog.md) matches. |
+| `chartPath` | instead of `chart` | Path to a chart inside the git repo at `repoURL`, for charts not published to a Helm repository. `targetRevision` is then a git tag or branch. |
 | `manifests` | no | `true` adds `platform/<component>/manifests/` as an extra source |
 
-Set the chart keys, `manifests: true`, or both. If you set neither, the ApplicationSet fails to generate the `Application` and reports the folder name.
+Set the chart keys, `manifests: true`, or both. If you set neither, or set both `chart` and `chartPath`, the ApplicationSet fails to generate the `Application` and reports the folder name.
+
+## Helm chart from a git repo
+
+For a chart that only lives inside its project's repo (allowlist the git URL in `sourceRepos` the same way):
+
+```yaml
+# platform/local-path-hdd/app.yaml
+name: local-path-hdd
+namespace: storage
+repoURL: https://github.com/rancher/local-path-provisioner.git
+chartPath: deploy/chart/local-path-provisioner
+targetRevision: v0.0.39
+```
+
+The Renovate regex in [docs/backlog.md](../docs/backlog.md) only matches `chart:`, so these need a separate rule (or a manual bump).
+
+## Storage classes
+
+| Class | Disk | Path on acer-homelab | Reclaim | Use for |
+|---|---|---|---|---|
+| `local-path` (default, k3s-bundled) | NVMe | `/data/k3s/storage` | Delete | hot data: ClickHouse, databases |
+| `local-path-hdd` ([local-path-hdd](local-path-hdd/values.yaml)) | HDD | `/hdd/k8s/<namespace>/<pvc>` | Retain | bulk/cold data: SeaweedFS |
+
+`local-path-hdd` only provisions on acer-homelab. A deleted PVC leaves its directory on disk; remove it by hand once you're sure, then delete the `Released` PV.
 
 ## Helm chart only
 
@@ -31,7 +56,7 @@ name: seaweedfs
 namespace: storage
 repoURL: https://seaweedfs.github.io/seaweedfs/helm
 chart: seaweedfs
-targetRevision: 4.0.400
+targetRevision: 4.58.0
 ```
 
 ## Helm chart plus extra manifests

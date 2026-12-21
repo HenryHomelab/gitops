@@ -1,0 +1,6 @@
+name: local-path-hdd
+namespace: storage
+# The chart is only published inside the upstream git repo, so it is referenced by chartPath.
+repoURL: https://github.com/rancher/local-path-provisioner.git
+chartPath: deploy/chart/local-path-provisioner
+targetRevision: v0.0.39

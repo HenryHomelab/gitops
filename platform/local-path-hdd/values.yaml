@@ -1,0 +1,45 @@
+# A second local-path provisioner for the HDD on acer-homelab (/hdd). The k3s-bundled one
+# (class local-path, /data/k3s/storage on NVMe) stays untouched: k3s owns its ConfigMap and
+# rewrites it on every server start, so a second class can't be added there.
+fullnameOverride: local-path-hdd
+
+image:
+  tag: v0.0.39
+helperImage:
+  tag: "1.38.0"
+
+nodeSelector:
+  kubernetes.io/hostname: acer-homelab
+
+resources:
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {memory: 128Mi}
+
+storageClass:
+  create: true
+  name: local-path-hdd
+  defaultClass: false
+  # Set explicitly: a StorageClass's provisioner can't change later, so don't let it follow the chart's naming.
+  provisionerName: cluster.local/local-path-hdd
+  # Retain: deleting a PVC (a prune, an uninstall) leaves the directory and its data on disk.
+  reclaimPolicy: Retain
+  volumeBindingMode: WaitForFirstConsumer
+  # Readable directories, /hdd/k8s/<namespace>/<pvc>. A PVC recreated with the same name gets
+  # its old directory back.
+  pathPattern: "{{ .PVC.Namespace }}/{{ .PVC.Name }}/"
+  # Only acer has the HDD; a pod bound to this class can't land on the pi.
+  allowedTopologies:
+    - matchLabelExpressions:
+        - key: kubernetes.io/hostname
+          values:
+            - acer-homelab
+
+# No DEFAULT_PATH_FOR_NON_LISTED_NODES entry, so provisioning on any other node fails.
+nodePathMap:
+  - node: acer-homelab
+    paths:
+      - /hdd/k8s
+
+configmap:
+  # Namespaced in storage, but a distinct name avoids confusion with the k3s-owned one.
+  name: local-path-hdd-config
